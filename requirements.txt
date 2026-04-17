@@ -1,0 +1,3 @@
+# 即梦 AI 绘画 - Python 依赖
+Flask==3.0.0
+flask-cors==4.0.0

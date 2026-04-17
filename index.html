@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>即梦 AI 绘画</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --warm-orange: #FF8C42;
+      --soft-coral: #FF6B6B;
+      --sunny-yellow: #FFD93D;
+      --peach: #FFB347;
+      --cream: #FFF5E6;
+      --soft-pink: #FFB7C5;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, var(--cream) 0%, #FFE5CC 50%, #FFD93D 100%);
+      min-height: 100vh;
+      color: #4A4A4A;
+      overflow: hidden;
+      height: 100vh;
+    }
+    
+    /* 背景装饰 */
+    .bg-pattern {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.1;
+      background-image: 
+        radial-gradient(circle at 10% 30%, var(--warm-orange) 0%, transparent 40%),
+        radial-gradient(circle at 90% 70%, var(--soft-coral) 0%, transparent 40%);
+    }
+    
+    /* 主容器 - 确保首屏显示 */
+    .main-container {
+      position: relative;
+      z-index: 10;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      overflow: hidden;
+    }
+    
+    /* 区域卡片 */
+    .section-card {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(20px);
+      border: 2px solid rgba(255, 140, 66, 0.2);
+      border-radius: 20px;
+      padding: 1.5rem;
+      box-shadow: 0 8px 32px rgba(255, 140, 66, 0.15);
+      transition: all 0.3s ease;
+    }
+    
+    .section-title {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--warm-orange);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    
+    .section-title::before {
+      content: '🎨';
+      font-size: 1.3rem;
+    }
+    
+    /* 比例按钮 */
+    .ratio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    
+    .ratio-btn {
+      position: relative;
+      padding: 1.2rem;
+      background: linear-gradient(135deg, #FFF 0%, var(--cream) 100%);
+      border: 2px solid rgba(255, 140, 66, 0.3);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      overflow: hidden;
+    }
+    
+    .ratio-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(255, 140, 66, 0.3);
+    }
+    
+    .ratio-btn.active {
+      background: linear-gradient(135deg, var(--warm-orange), var(--soft-coral));
+      border-color: transparent;
+      box-shadow: 0 6px 24px rgba(255, 140, 66, 0.4);
+    }
+    
+    .ratio-content {
+      text-align: center;
+    }
+    
+    .ratio-name {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+      transition: color 0.3s ease;
+    }
+    
+    .ratio-btn:not(.active) .ratio-name {
+      background: linear-gradient(135deg, var(--warm-orange), var(--soft-coral));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .ratio-btn.active .ratio-name {
+      color: white;
+    }
+    
+    .ratio-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: color 0.3s ease;
+    }
+    
+    .ratio-btn:not(.active) .ratio-label {
+      color: rgba(74, 74, 74, 0.7);
+    }
+    
+    .ratio-btn.active .ratio-label {
+      color: rgba(255, 255, 255, 0.9);
+    }
+    
+    .ratio-desc {
+      font-size: 0.75rem;
+      margin-top: 0.3rem;
+      transition: color 0.3s ease;
+    }
+    
+    .ratio-btn:not(.active) .ratio-desc {
+      color: rgba(74, 74, 74, 0.5);
+    }
+    
+    .ratio-btn.active .ratio-desc {
+      color: rgba(255, 255, 255, 0.8);
+    }
+    
+    /* 分类按钮 */
+    .category-scroll {
+      display: flex;
+      gap: 0.75rem;
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--warm-orange) rgba(255, 255, 255, 0.5);
+    }
+    
+    .category-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    
+    .category-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 3px;
+    }
+    
+    .category-scroll::-webkit-scrollbar-thumb {
+      background: var(--warm-orange);
+      border-radius: 3px;
+    }
+    
+    .category-btn {
+      flex-shrink: 0;
+      padding: 0.6rem 1.5rem;
+      background: white;
+      border: 2px solid rgba(255, 140, 66, 0.3);
+      border-radius: 25px;
+      color: #4A4A4A;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      white-space: nowrap;
+      font-size: 0.9rem;
+    }
+    
+    .category-btn:hover {
+      background: var(--cream);
+      border-color: var(--warm-orange);
+      transform: translateY(-1px);
+    }
+    
+    .category-btn.active {
+      background: linear-gradient(135deg, var(--warm-orange), var(--soft-coral));
+      border-color: transparent;
+      color: white;
+      box-shadow: 0 4px 16px rgba(255, 140, 66, 0.3);
+    }
+    
+    /* 模板网格 */
+    .template-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.5rem;
+      overflow-y: auto;
+      padding-right: 0.5rem;
+      max-height: calc(100vh - 280px);
+    }
+    
+    .template-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .template-grid::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 3px;
+    }
+    
+    .template-grid::-webkit-scrollbar-thumb {
+      background: var(--warm-orange);
+      border-radius: 3px;
+    }
+    
+    .template-card {
+      position: relative;
+      background: white;
+      border: 2px solid rgba(255, 140, 66, 0.2);
+      border-radius: 16px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    
+    .template-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--warm-orange);
+      box-shadow: 0 8px 24px rgba(255, 140, 66, 0.25);
+    }
+    
+    .template-image {
+      width: 100%;
+      height: 280px;
+      object-fit: cover;
+      background: var(--cream);
+      transition: transform 0.3s ease;
+    }
+    
+    .template-card:hover .template-image {
+      transform: scale(1.05);
+    }
+    
+    .template-info {
+      padding: 1rem;
+    }
+    
+    .template-name {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #4A4A4A;
+      margin-bottom: 0.4rem;
+      line-height: 1.3;
+    }
+    
+    .template-tags {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    
+    .tag {
+      padding: 0.2rem 0.6rem;
+      background: var(--cream);
+      border: 1px solid rgba(255, 140, 66, 0.3);
+      border-radius: 12px;
+      font-size: 0.7rem;
+      color: var(--warm-orange);
+      font-weight: 600;
+    }
+    
+    /* 弹窗样式 - 优化无滚动条 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    
+    .modal-content {
+      background: linear-gradient(135deg, white 0%, var(--cream) 100%);
+      border: 3px solid var(--warm-orange);
+      border-radius: 24px;
+      max-width: 900px;
+      width: 90%;
+      max-height: 90vh;
+      box-shadow: 0 40px 120px rgba(255, 140, 66, 0.3);
+      animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    @keyframes slideUp {
+      from { transform: translateY(50px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    
+    .modal-header {
+      padding: 1.5rem 2rem;
+      border-bottom: 2px solid rgba(255, 140, 66, 0.2);
+      flex-shrink: 0;
+    }
+    
+    .modal-body {
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+    
+    .modal-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    .modal-body::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 3px;
+    }
+    
+    .modal-body::-webkit-scrollbar-thumb {
+      background: var(--warm-orange);
+      border-radius: 3px;
+    }
+    
+    .close-btn {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 36px;
+      height: 36px;
+      background: white;
+      border: 2px solid var(--warm-orange);
+      border-radius: 50%;
+      color: var(--warm-orange);
+      font-size: 1.3rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    
+    .close-btn:hover {
+      background: var(--warm-orange);
+      color: white;
+      transform: rotate(90deg);
+    }
+    
+    /* 弹窗内图片样式 */
+    .modal-body img {
+      max-height: 50vh;
+      object-fit: contain;
+    }
+    
+    /* 输入框样式 */
+    .input-group {
+      margin-bottom: 1.5rem;
+    }
+    
+    .input-label {
+      display: block;
+      font-family: 'Noto Serif SC', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--warm-orange);
+      margin-bottom: 0.75rem;
+    }
+    
+    .input-field {
+      width: 100%;
+      padding: 1rem;
+      background: white;
+      border: 2px solid rgba(255, 140, 66, 0.3);
+      border-radius: 12px;
+      color: #4A4A4A;
+      font-size: 0.95rem;
+      transition: all 0.3s ease;
+    }
+    
+    .input-field:focus {
+      outline: none;
+      border-color: var(--warm-orange);
+      box-shadow: 0 0 20px rgba(255, 140, 66, 0.2);
+      background: var(--cream);
+    }
+    
+    .input-field::placeholder {
+      color: rgba(74, 74, 74, 0.4);
+    }
+    
+    /* 生成按钮 */
+    .generate-btn {
+      width: 100%;
+      padding: 1.2rem;
+      background: linear-gradient(135deg, var(--warm-orange) 0%, var(--soft-coral) 100%);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 16px rgba(255, 140, 66, 0.3);
+    }
+    
+    .generate-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(255, 140, 66, 0.4);
+    }
+    
+    .generate-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    /* 加载动画 */
+    .loading-spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid rgba(255, 140, 66, 0.2);
+      border-top-color: var(--warm-orange);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1.5rem;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    /* 图片预览 */
+    .image-preview {
+      margin-top: 1rem;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 140, 66, 0.3);
+      max-height: 250px;
+      object-fit: cover;
+    }
+    
+    /* 响应式 */
+    @media (max-width: 1024px) {
+      .ratio-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      
+      .template-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .main-container {
+        padding: 1rem;
+      }
+      
+      .ratio-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      
+      .ratio-name {
+        font-size: 1.3rem;
+      }
+      
+      .template-grid {
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 背景装饰 -->
+  <div class="bg-pattern"></div>
+  
+  <div id="app">
+    <!-- 主内容区 -->
+    <div class="main-container">
+      <!-- 比例选择 -->
+      <div class="section-card" style="flex-shrink: 0;">
+        <h2 class="section-title">选择画幅比例</h2>
+        <div class="ratio-grid">
+          <div
+            v-for="ratio in RATIOS"
+            :key="ratio"
+            :class="['ratio-btn', { active: currentRatio === ratio }]"
+            @click="selectRatio(ratio)"
+          >
+            <div class="ratio-content">
+              <div class="ratio-name">{{ ratio }}</div>
+              <div class="ratio-label">{{ RATIO_INFO[ratio].name }}</div>
+              <div class="ratio-desc">{{ RATIO_INFO[ratio].desc }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 分类选择 -->
+      <div class="section-card" v-if="currentRatio" style="flex-shrink: 0;">
+        <h2 class="section-title">选择人物类型</h2>
+        <div class="category-scroll">
+          <button
+            v-for="category in CATEGORIES"
+            :key="category"
+            :class="['category-btn', { active: currentCategory === category }]"
+            @click="currentCategory = category"
+          >
+            {{ category }}
+          </button>
+        </div>
+      </div>
+      
+      <!-- 模板展示 -->
+      <div class="section-card" v-if="currentRatio" style="flex: 1; overflow: hidden; display: flex; flex-direction: column;">
+        <h2 class="section-title">选择模板</h2>
+        <div class="template-grid" style="flex: 1;">
+          <div
+            v-for="template in filteredTemplates"
+            :key="template.id"
+            class="template-card"
+            @click="openTemplateModal(template)"
+          >
+            <img
+              :src="getExampleImage(template)"
+              :alt="template.name"
+              class="template-image"
+              @error="handleImageError"
+            />
+            <div class="template-info">
+              <h3 class="template-name">{{ template.name }}</h3>
+              <div class="template-tags">
+                <span class="tag">{{ template.category }}</span>
+                <span class="tag">{{ currentRatio }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 空状态 -->
+        <div v-if="filteredTemplates.length === 0" class="text-center py-12">
+          <p class="text-gray-500 text-lg">该分类下暂无模板</p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 模板详情弹窗 -->
+    <div v-if="selectedTemplate" class="modal-overlay" @click="closeModal">
+      <div class="modal-content" @click.stop>
+        <button @click="closeModal" class="close-btn">✕</button>
+        
+        <div class="modal-header">
+          <h2 class="text-2xl font-bold mb-2" style="color: var(--warm-orange);">{{ selectedTemplate.name }}</h2>
+          <p class="text-gray-600">{{ selectedTemplate.style }}</p>
+        </div>
+        
+        <div class="modal-body">
+          <!-- 示例图 -->
+          <div class="mb-4">
+            <img
+              :src="getExampleImage(selectedTemplate)"
+              :alt="selectedTemplate.name"
+              class="w-full rounded-lg shadow-md"
+            />
+          </div>
+          
+          <!-- URL 输入 -->
+          <div class="input-group">
+            <label class="input-label">输入人物图片 URL</label>
+            <input
+              v-model="userImageUrl"
+              type="url"
+              placeholder="请输入人物图片的 URL 地址"
+              class="input-field"
+            />
+            
+            <!-- URL 预览 -->
+            <div v-if="userImageUrl && isValidUrl" class="mt-3">
+              <p class="text-sm text-gray-500 mb-2">预览：</p>
+              <img
+                :src="userImageUrl"
+                alt="预览图"
+                class="image-preview"
+                @error="handleImageError"
+              />
+            </div>
+          </div>
+          
+          <!-- 生成按钮 -->
+          <button
+            @click="generateImage"
+            :disabled="!isValidUrl || isGenerating"
+            class="generate-btn"
+          >
+            <span v-if="!isGenerating">🎨 开始生成</span>
+            <span v-else>⏳ 生成中，请稍候...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 生成中弹窗 -->
+    <div v-if="isGenerating" class="modal-overlay">
+      <div class="modal-content max-w-md" style="max-width: 450px;">
+        <div class="p-8 text-center">
+          <div class="loading-spinner"></div>
+          <h3 class="text-xl font-semibold mb-2" style="color: var(--warm-orange);">
+            <span v-if="queuePosition > 1">📋 排队中</span>
+            <span v-else>🎨 正在生成</span>
+          </h3>
+          <p class="text-gray-600 mb-4">
+            <span v-if="queuePosition > 1">
+              当前队列位置：第 {{ queuePosition }} 位<br>
+              前面还有 {{ queuePosition - 1 }} 个任务在等待
+            </span>
+            <span v-else>
+              AI 正在努力创作中，预计需要 30-60 秒...
+            </span>
+          </p>
+          <div v-if="queuePosition > 1" class="text-sm text-gray-500">
+            <p>请稍候，轮到您时会自动开始生成</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 生成成功弹窗 -->
+    <div v-if="generatedImage" class="modal-overlay" @click="generatedImage = null">
+      <div class="modal-content max-w-2xl" @click.stop>
+        <button @click="generatedImage = null" class="close-btn">✕</button>
+        
+        <div class="p-6">
+          <h2 class="text-2xl font-bold text-center mb-6" style="color: var(--warm-orange);">🎉 生成成功！</h2>
+          
+          <!-- 生成的图片 -->
+          <div class="mb-6">
+            <img
+              :src="generatedImage"
+              alt="生成的图片"
+              class="w-full rounded-lg shadow-lg"
+            />
+          </div>
+          
+          <!-- 下载按钮 -->
+          <div class="flex gap-4">
+            <a
+              :href="generatedImage"
+              download
+              class="flex-1 py-3 rounded-lg font-semibold text-center transition-all"
+              style="background: linear-gradient(135deg, #10B981, #059669); color: white;"
+            >
+              📥 下载图片
+            </a>
+            <button
+              @click="generatedImage = null; openTemplateModal(selectedTemplate)"
+              class="flex-1 py-3 rounded-lg font-semibold transition-all"
+              style="background: linear-gradient(135deg, var(--warm-orange), var(--soft-coral)); color: white;"
+            >
+              🔄 重新生成
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 导入配置 -->
+  <script src="js/config.js"></script>
+  
+  <script>
+    const { createApp } = Vue;
+    
+    createApp({
+      data() {
+        return {
+          TEMPLATES: TEMPLATES,
+          CATEGORIES: CATEGORIES,
+          RATIOS: RATIOS,
+          RATIO_INFO: RATIO_INFO,
+          currentRatio: null,
+          currentCategory: '男孩',
+          selectedTemplate: null,
+          userImageUrl: '',
+          isGenerating: false,
+          generatedImage: null,
+          queuePosition: 0,
+          checkInterval: null
+        }
+      },
+      computed: {
+        filteredTemplates() {
+          return this.TEMPLATES.filter(t => {
+            const matchCategory = t.category === this.currentCategory;
+            return matchCategory;
+          });
+        },
+        isValidUrl() {
+          return /^https?:\/\/.+\.(jpg|jpeg|png|gif|webp)$/i.test(this.userImageUrl);
+        }
+      },
+      methods: {
+        selectRatio(ratio) {
+          this.currentRatio = ratio;
+        },
+        
+        getExampleImage(template) {
+          if (template.examples && template.examples[this.currentRatio]) {
+            return template.examples[this.currentRatio];
+          }
+          return template.characterRef;
+        },
+        
+        handleImageError(e) {
+          e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="400"%3E%3Crect width="100%25" height="100%25" fill="%23FFF5E6"/%3E%3Ctext x="50%25" y="50%25" font-family="Arial" font-size="20" fill="%23FF8C42" text-anchor="middle" dy=".3em"%3E图片加载失败%3C/text%3E%3C/svg%3E';
+        },
+        
+        openTemplateModal(template) {
+          this.selectedTemplate = template;
+          this.userImageUrl = '';
+        },
+        
+        closeModal() {
+          this.selectedTemplate = null;
+          this.userImageUrl = '';
+        },
+        
+        async generateImage() {
+          if (!this.isValidUrl || !this.selectedTemplate) return;
+          
+          this.isGenerating = true;
+          this.queuePosition = 0;
+          
+          try {
+            // 从 API 动态获取提示词
+            const promptResponse = await fetch(`/api/prompts/${this.selectedTemplate.id}/${this.currentRatio}`);
+            const promptData = await promptResponse.json();
+            
+            if (!promptData.success) {
+              throw new Error('获取提示词失败');
+            }
+            
+            const prompt = promptData.prompt;
+            
+            // 根据模板类型确定参考图
+            const imageUrls = [];
+            
+            // 需要建筑参考图的模板（省博建筑摄影师系列）
+            if (['01', '04', '07', '10', '13'].includes(this.selectedTemplate.id)) {
+              imageUrls.push(this.selectedTemplate.buildingRef);
+            }
+            
+            // 需要道具参考图的模板（玉雕鸡、象牙球系列）
+            if (['02', '03', '05', '08', '09'].includes(this.selectedTemplate.id)) {
+              imageUrls.push(this.selectedTemplate.characterRef);
+            }
+            
+            // 所有模板都添加用户提供的图片作为人物参考
+            imageUrls.push(this.userImageUrl);
+            
+            const response = await fetch('/api/generate', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                prompt: prompt,
+                imageUrls: imageUrls
+              })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+              const taskId = result.taskId;
+              this.queuePosition = result.queuePosition || 0;
+              
+              // 开始轮询任务状态
+              this.checkInterval = setInterval(async () => {
+                const statusResponse = await fetch(`/api/task/${taskId}/status`);
+                const statusResult = await statusResponse.json();
+                
+                if (statusResult.success) {
+                  if (statusResult.status === 'queued') {
+                    this.queuePosition = statusResult.queuePosition;
+                  } else if (statusResult.status === 'processing') {
+                    this.queuePosition = 0; // 正在处理
+                  } else if (statusResult.status === 'completed') {
+                    // 生成完成
+                    clearInterval(this.checkInterval);
+                    this.generatedImage = statusResult.imageUrl;
+                    this.isGenerating = false;
+                    this.queuePosition = 0;
+                  } else if (statusResult.status === 'failed') {
+                    // 生成失败
+                    clearInterval(this.checkInterval);
+                    alert('生成失败：' + (statusResult.error || '未知错误'));
+                    this.isGenerating = false;
+                    this.queuePosition = 0;
+                  }
+                }
+              }, 3000); // 每 3 秒查询一次
+            } else {
+              throw new Error(result.error || '生成失败');
+            }
+            
+          } catch (error) {
+            alert('生成失败：' + error.message);
+            this.isGenerating = false;
+            this.queuePosition = 0;
+          }
+        }
+      },
+      
+      mounted() {
+        const params = new URLSearchParams(window.location.search);
+        const ratio = params.get('ratio');
+        if (ratio && this.RATIOS.includes(ratio)) {
+          this.currentRatio = ratio;
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
